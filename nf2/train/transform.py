@@ -46,9 +46,9 @@ class HeightRangeTransformModel(BaseTransformModel):
 
 class HeightTransformModel(BaseTransformModel):
 
-    def __init__(self, height_range, Mm_per_ds, **kwargs):
+    def __init__(self, height_range, Mm_per_ds, w0_initial=5.0, **kwargs):
         super().__init__(tensor_ids=['coords'], **kwargs)
-        self.mapping_module = SirenModel(in_dim=3, out_dim=1, n_layers=4, dim=64)
+        self.mapping_module = SirenModel(in_dim=3, out_dim=1, n_layers=4, dim=64, w0_init=w0_initial)
         self.height_range = nn.Parameter(torch.tensor(height_range, dtype=torch.float32) / Mm_per_ds,
                                          requires_grad=False)
 
@@ -68,10 +68,10 @@ class HeightTransformModel(BaseTransformModel):
 
 class OpticalDepthTransformModel(BaseTransformModel):
 
-    def __init__(self, Mm_per_ds, max_height, max_log_optical_depth=-5, **kwargs):
+    def __init__(self, Mm_per_ds, max_height, max_log_optical_depth=-5, w0_initial=5.0, **kwargs):
         assert max_log_optical_depth <= 0, "max_log_optical_depth must be negative"
         super().__init__(tensor_ids=['coords', 'b_true'], **kwargs)
-        self.model = SirenModel(in_dim=3, out_dim=1, n_layers=8, dim=128)
+        self.model = SirenModel(in_dim=3, out_dim=1, n_layers=8, dim=128, w0_init=w0_initial)
         max_scaling = max_height / Mm_per_ds
         self.max_scaling = nn.Parameter(torch.tensor(max_scaling, dtype=torch.float32), requires_grad=False)
 

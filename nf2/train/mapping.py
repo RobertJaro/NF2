@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+from nf2.train.callback import OpticalDepthCallback
 from nf2.train.callback import SphericalSlicesCallback, SlicesCallback, MetricsCallback, BoundaryCallback, \
     LosTrvAziBoundaryCallback, DisambiguationCallback, SphericalFITSComparisonCallback, SourceSurfaceCallback
 
@@ -37,6 +38,10 @@ def load_callbacks(callback_configs, data_module):
             callback = SlicesCallback(ds_id, ds.cube_shape, Gauss_per_dB, Mm_per_ds, **callback_config)
         elif callback_type == 'metrics':
             callback = MetricsCallback(ds_id, Gauss_per_dB, Mm_per_ds)
+        elif callback_type == 'optical_depth':
+            if not hasattr(ds, 'xy_maps'):
+                raise ValueError('The optical_depth callback requires an optical_depth_cube with log_tau_layers.')
+            callback = OpticalDepthCallback(ds_id, Gauss_per_dB, Mm_per_ds, **callback_config)
         elif callback_type == 'boundary':
             callback = BoundaryCallback(ds_id, ds.cube_shape, Gauss_per_dB, Mm_per_ds, **callback_config)
         elif callback_type == 'los_trv_azi_boundary':

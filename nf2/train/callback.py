@@ -10,7 +10,6 @@ from lightning.pytorch import Callback
 from lightning.pytorch.utilities import rank_zero_only
 
 from nf2.data.util import cartesian_to_spherical, vector_cartesian_to_spherical, img_to_los_trv_azi, los_trv_azi_to_img
-from nf2.evaluation.source_surface import source_surface_radius_grid
 from nf2.train.model import (FixedSourceSurfaceVectorPotentialModel, SourceSurfaceVectorPotentialModel,
                              FreeBoundaryVectorPotentialModel)
 
@@ -346,6 +345,8 @@ class SourceSurfaceCallback(Callback):
         if not isinstance(model, (SourceSurfaceVectorPotentialModel, FixedSourceSurfaceVectorPotentialModel,
                                   FreeBoundaryVectorPotentialModel)):
             return
+        from nf2.evaluation.source_surface import source_surface_radius_grid
+
         grid = source_surface_radius_grid(
             model,
             latitude_resolution=self.latitude_resolution,
@@ -489,6 +490,80 @@ class SlicesCallback(Callback):
         height_Mm = coords[..., 2] * self.Mm_per_ds
         integrated_j = _trapezoid(j, x=height_Mm, axis=2)
         return integrated_j, r'$\int |J|\,dz$ [G]'
+
+class OpticalDepthCallback(Callback):
+    """Map the fitted field and geometrical height on observed optical-depth surfaces."""
+
+    def __init__(self, ds_id, gauss_per_dB, Mm_per_ds, plot=True):
+        self.ds_id = ds_id
+        self.gauss_per_dB = gauss_per_dB
+        self.Mm_per_ds = Mm_per_ds
+        self.plot = plot
+
+    @staticmethod
+    def _map(ax, xy, pixels, values, cmap, norm):
+        x, y = xy
+        row, col = pixels.T
+        if np.isfinite(x).all() and np.isfinite(y).all():
+            grid = np.full(x.shape, np.nan)
+            grid[row, col] = values
+            image = ax.pcolormesh(x, y, grid, shading='nearest', cmap=cmap, norm=norm)
+        else:
+            image = ax.scatter(x[row, col], y[row, col], c=values, s=3, marker='s',
+                               linewidths=0, cmap=cmap, norm=norm)
+            finite = np.isfinite(x) & np.isfinite(y)
+            ax.set_xlim(x[finite].min(), x[finite].max())
+            ax.set_ylim(y[finite].min(), y[finite].max())
+        ax.set_aspect('equal')
+        ax.set_xlabel('X [Mm]')
+        ax.set_ylabel('Y [Mm]')
+        return image
+
+    @rank_zero_only
+    def on_validation_end(self, trainer, pl_module):
+        outputs = pl_module.validation_outputs.get(self.ds_id)
+        if not self.plot or outputs is None:
+            return
+        if 'dz_dtau' not in outputs:
+            raise ValueError(f'Include {self.ds_id} in the optical_depth transform datasets.')
+        xy = trainer.datamodule.validation_datasets[self.ds_id].xy_maps
+        pixels = outputs['pixel_rc'].numpy().astype(int)
+        tau = outputs['original_coords'][:, 2].numpy()
+        layers = np.unique(tau)[::-1]
+        heights = {'Learned height': outputs['coords'][:, 2].numpy() * self.Mm_per_ds}
+        if 'reference_height_Mm' in outputs:
+            heights['Supplied height'] = outputs['reference_height_Mm'].numpy()
+        finite = np.concatenate([v[np.isfinite(v)] for v in heights.values()])
+        norm = Normalize(finite.min(), finite.max()) if finite.size else Normalize(0, 1)
+        fig, axes = plt.subplots(len(layers), len(heights), squeeze=False, constrained_layout=True,
+                                 figsize=(4.6 * len(heights), 2.9 * len(layers)))
+        for axes_row, layer in zip(axes, layers):
+            keep = tau == layer
+            for ax, (label, values) in zip(axes_row, heights.items()):
+                image = self._map(ax, xy, pixels[keep], values[keep], 'viridis', norm)
+                ax.set_title(f'{label}, log τ = {layer:g}')
+        fig.colorbar(image, ax=axes.ravel().tolist(), label='Height [Mm]', shrink=0.7)
+        _log_wandb_figure(f'{self.ds_id} - height mapping', fig)
+        plt.close(fig)
+
+        # Convert NF2 (Bx, By, Bz) back to the observational (Bp, Bt, Br).
+        scale = self.gauss_per_dB * np.array([1, -1, 1])
+        fitted = outputs['b'].numpy() * scale
+        observed = outputs['b_true'].numpy() * scale
+        for layer in layers:
+            keep = tau == layer
+            fig, axes = plt.subplots(3, 2, figsize=(9, 8.5), constrained_layout=True)
+            fig.suptitle(f'Magnetic field at log τ = {layer:g}')
+            for i, component in enumerate(('Bp', 'Bt', 'Br')):
+                limit = max(np.abs(observed[keep, i]).max(), 1.)
+                norm = Normalize(-limit, limit)
+                for ax, values, label in zip(axes[i], (fitted, observed), ('Fitted', 'Observed')):
+                    image = self._map(ax, xy, pixels[keep], values[keep, i], 'RdBu_r', norm)
+                    ax.set_title(f'{label} {component}')
+                fig.colorbar(image, ax=axes[i].tolist(), label='Field [G]', extend='both')
+            _log_wandb_figure(f'{self.ds_id} - field at log tau {layer:g}', fig)
+            plt.close(fig)
+
 
 class BoundaryCallback(Callback):
 

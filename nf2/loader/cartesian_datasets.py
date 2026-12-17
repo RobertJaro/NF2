@@ -240,6 +240,57 @@ class NumpyDataset(MapDataset):
         super().__init__(b=b, b_err=b_err, **kwargs)
 
 
+class OpticalDepthCubeDataset(TensorsDataset):
+    """Co-spatial component cubes indexed by (row, column, log optical depth)."""
+
+    def __init__(self, files, Mm_per_ds, Gauss_per_dB, log_tau_layers=None, reference_height=None, **kwargs):
+        def read(key):
+            return np.load(files[key], mmap_mode='r', allow_pickle=False)
+
+        x, y, log_tau = read('x'), read('y'), read('log_tau')
+        if x.ndim != 2 or y.shape != x.shape or log_tau.ndim != 1:
+            raise ValueError('Expected same-shape 2D x/y maps and a 1D log_tau axis.')
+        if not np.isfinite(log_tau).all():
+            raise ValueError('log_tau must contain finite depth coordinates.')
+        bp, bt, br = read('Bp'), read('Bt'), read('Br')
+        shape = (*x.shape, log_tau.size)
+        if any(component.shape != shape for component in (bp, bt, br)):
+            raise ValueError('Br, Bt and Bp must each have shape (rows, columns, len(log_tau)).')
+
+        valid = (np.isfinite(x) & np.isfinite(y))[..., None]
+        valid = valid & np.isfinite(bp) & np.isfinite(bt) & np.isfinite(br)
+        if log_tau_layers is not None:
+            if not isinstance(log_tau_layers, (tuple, list)) or not log_tau_layers:
+                raise ValueError('log_tau_layers must list at least one sampled optical depth.')
+            selected = []
+            for layer in log_tau_layers:
+                matches = np.flatnonzero(np.isclose(log_tau, layer, rtol=0, atol=1e-5))
+                if len(matches) != 1 or matches[0] in selected:
+                    raise ValueError(f'Each requested log_tau layer must match one distinct plane: {layer}.')
+                selected.append(matches[0])
+            valid &= np.isin(np.arange(log_tau.size), selected)
+            self.xy_maps = (np.array(x), np.array(y))
+        elif reference_height is not None:
+            raise ValueError('reference_height requires log_tau_layers on an optical-depth validation dataset.')
+        row, col, depth = np.nonzero(valid)
+        if row.size == 0:
+            raise ValueError('Optical-depth cube has no finite vector samples.')
+
+        # XY are offsets in the common physical frame. The transform expects raw log tau.
+        coords = np.column_stack((x[row, col] / Mm_per_ds, y[row, col] / Mm_per_ds, log_tau[depth]))
+        b = np.column_stack((bp[valid], -bt[valid], br[valid])) / Gauss_per_dB
+        self.coord_range = np.stack((coords[:, :2].min(axis=0), coords[:, :2].max(axis=0)), axis=-1)
+        tensors = {'coords': coords, 'b_true': b}
+        if log_tau_layers is not None:
+            tensors['pixel_rc'] = np.column_stack((row, col))
+        if reference_height is not None:
+            height = np.load(reference_height, mmap_mode='r', allow_pickle=False)
+            if height.shape != shape:
+                raise ValueError('reference_height must match the (rows, columns, depth) field cubes.')
+            tensors['reference_height_Mm'] = height[valid]
+        super().__init__(tensors, **kwargs)
+
+
 class AnalyticalBoundaryDataset(TensorsDataset):
 
     def __init__(self, case, boundary='bottom', resolution=64, bounds=None,

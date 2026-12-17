@@ -12,6 +12,7 @@ Dataset entries are used under `data.boundaries`, `data.validation`, `data.sampl
 | los_trv_azi | cartesian boundary | LOS/transverse/azimuth FITS input with automatic disambiguation support. |
 | los | cartesian boundary | Line-of-sight-only Cartesian boundary input. |
 | fld_inc_azi | cartesian boundary | Field strength/inclination/azimuth FITS input. |
+| optical_depth_cube | cartesian boundary | Co-spatial Br, Bt, Bp NumPy cubes with physical x/y maps and a log optical-depth axis. |
 | numpy | cartesian boundary | Preprocessed NumPy Cartesian vector-field input. |
 | muram_slice | cartesian boundary | MURaM slice boundary input. |
 | muram_cube | cartesian boundary | MURaM cube boundary input. |
@@ -26,6 +27,18 @@ Dataset entries are used under `data.boundaries`, `data.validation`, `data.sampl
 | fits_reference | spherical validation | Reference spherical FITS comparison dataset. |
 | sphere | spherical validation | Spherical validation grid for field-quality callbacks. |
 | spherical_slices | spherical validation | Radial or angular slices for spherical visualization callbacks. |
+
+## `optical_depth_cube`
+
+Role: cartesian boundary.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| files.Br, files.Bt, files.Bp | paths | required | Three .npy field components in gauss, ordered (row, column, depth). NF2 uses (Bp, -Bt, Br). |
+| files.x, files.y | paths | required | Two .npy coordinate maps in Mm relative to the model origin, ordered (row, column). |
+| files.log_tau | path | required | One-dimensional .npy log optical-depth axis shared by all pixels. Apply an optical_depth transform to this dataset. |
+| log_tau_layers | list[float] | all planes | For validation, select distinct sampled log optical depths and retain XY pixel positions for the optical_depth callback. |
+| reference_height | path | optional | Geometrical heights in Mm as a .npy cube matching the field arrays. Use with log_tau_layers for validation comparisons. |
 
 ## `random_source_surface_volume`
 

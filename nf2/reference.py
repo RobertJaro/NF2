@@ -21,6 +21,7 @@ CONFIG_OPTIONS = [
     ("data.boundaries[].requires_jacobian", "bool", "dataset dependent", "Whether this dataset must provide derivatives for losses or callbacks."),
     ("data.boundaries[].Mm_per_pixel", "float", "dataset default", "Spatial sampling for this boundary in Mm per pixel."),
     ("data.boundaries[].coordinate_center", "list[float] | dict", "[0, 0]", "Cartesian coordinate assigned to the boundary center, in Mm."),
+    ("data.boundaries[].log_tau", "float", "none", "Log optical depth of a Cartesian map, used as the third input coordinate for an optical_depth transform."),
     ("data.boundaries[].height_mapping", "dict", "none", "Height metadata for multi-height Cartesian boundary datasets."),
     ("data.boundaries[].mask_configs", "dict | list[dict]", "none", "Spherical map masking/filtering configuration."),
     ("data.boundaries[].mask_configs.type", "str", "mask dependent", "Mask/filter implementation name, for example `mu_filter` or `reference`."),
@@ -107,7 +108,7 @@ CONFIG_OPTIONS = [
     ("losses[].target_radius", "float", "2.2", "Expected solid-angle mean radius in solar radii for source_surface_mean."),
     ("losses[].radius_scale", "float", "0.2", "Mean-radius deviation scale in solar radii for the quartic source_surface_mean prior."),
     ("losses", "list[dict]", "geometry default", "Training objective terms. Omit to use geometry-specific defaults."),
-    ("losses[].type", "str", "geometry default", "Loss implementation name. Supported values are boundary, boundary_br, boundary_los_trv, boundary_azi, boundary_los_trv_azi, boundary_los, divergence, force_free, potential, weighted_height, height, NaNs, radial, source_surface_height, source_surface_mean, source_surface_transition_radial, min_height, energy_gradient, energy, sigma_j."),
+    ("losses[].type", "str", "geometry default", "Loss implementation name. Supported values are boundary, boundary_br, boundary_los_trv, boundary_azi, boundary_los_trv_azi, boundary_los, divergence, force_free, potential, weighted_height, height, optical_depth_ordering, NaNs, radial, source_surface_height, source_surface_mean, source_surface_transition_radial, min_height, energy_gradient, energy, sigma_j."),
     ("losses[].name", "str", "type", "Stable logging and scaling identifier."),
     ("losses[].weight", "float | schedule", "required when explicit", "Loss weight. The legacy lambda key is not accepted."),
     ("losses[].weight.type", "exponential | linear | step", "exponential", "Schedule type when `weight` is a mapping."),
@@ -117,7 +118,7 @@ CONFIG_OPTIONS = [
     ("losses[].weight.steps", "int", "required for step", "Step interval for step schedules."),
     ("losses[].datasets", "str | list[str]", "loss default", "Dataset ids used by the loss."),
     ("losses[].weights", "list[float]", "[1.0, 1.0, 1.0] for boundary", "Raw per-component multipliers for `boundary` losses, ordered like the dataset field components."),
-    ("losses[].ambiguous", "bool", "loss default", "Enable ambiguity-aware behavior for supported azimuth/disambiguation losses."),
+    ("losses[].ambiguous", "bool", "loss default", "For boundary, allow a joint sign flip of the first two components in the comparison frame and preserve the signed third component. For boundary_los_trv_azi, allow either transverse azimuth."),
     ("losses[].disambiguate", "bool", "true for boundary_azi", "Use a pi-periodic azimuth loss for legacy `boundary_azi` so 180-degree ambiguous directions are equivalent."),
     ("loss_scaling", "list[dict]", "geometry default", "Spatial scaling modules for selected losses."),
     ("loss_scaling[].type", "exponential | potential_fit | b_height | radial", "geometry default", "Loss-scaling module type."),
@@ -128,7 +129,7 @@ CONFIG_OPTIONS = [
     ("loss_scaling[].power", "float", "module default", "Exponent used by b_height or potential_fit scaling."),
     ("loss_scaling[].detach", "bool", "true", "Detach the b_height field-strength normalizer during backpropagation. Set false to differentiate through it."),
     ("callbacks", "list[dict]", "geometry default", "Validation plots and metrics logged during training."),
-    ("callbacks[].type", "boundary | metrics | slices | spherical_slices | source_surface | fits_comparison | disambiguation | los_trv_azi_boundary", "required", "Callback implementation name."),
+    ("callbacks[].type", "boundary | optical_depth | metrics | slices | spherical_slices | source_surface | fits_comparison | disambiguation | los_trv_azi_boundary", "required", "Callback implementation name."),
     ("callbacks[].dataset", "str", "required for most callbacks", "Public alias for validation dataset id; normalized internally to `ds_id`."),
     ("callbacks[].name", "str", "callback default", "Optional display/logging name for callbacks that support it."),
     ("callbacks[].plot", "bool", "true", "For plotting callbacks, set false to keep scalar metrics but skip image rendering/logging."),
@@ -136,6 +137,7 @@ CONFIG_OPTIONS = [
     ("transforms", "list[dict]", "[]", "Optional coordinate/field transforms applied to datasets."),
     ("transforms[].type", "height_range | height | optical_depth | azimuth", "required", "Transform implementation name."),
     ("transforms[].datasets", "str | list[str]", "required", "Dataset ids to transform; normalized internally to `ds_id`."),
+    ("transforms[].w0_initial", "float", "5.0", "First-layer SIREN frequency for height and optical_depth mappings."),
     ("transforms[].height_range", "list[float]", "required for height", "Height range in Mm for learned height transforms."),
     ("transforms[].max_height", "float", "required for optical_depth", "Maximum optical-depth transform height in Mm."),
     ("transforms[].max_log_optical_depth", "float", "-5", "Maximum log optical depth for optical-depth transforms."),
@@ -150,6 +152,7 @@ DATASET_TYPES = [
     ("los_trv_azi", "cartesian boundary", "LOS/transverse/azimuth FITS input with automatic disambiguation support."),
     ("los", "cartesian boundary", "Line-of-sight-only Cartesian boundary input."),
     ("fld_inc_azi", "cartesian boundary", "Field strength/inclination/azimuth FITS input."),
+    ("optical_depth_cube", "cartesian boundary", "Co-spatial Br, Bt, Bp NumPy cubes with physical x/y maps and a log optical-depth axis."),
     ("numpy", "cartesian boundary", "Preprocessed NumPy Cartesian vector-field input."),
     ("muram_slice", "cartesian boundary", "MURaM slice boundary input."),
     ("muram_cube", "cartesian boundary", "MURaM cube boundary input."),
@@ -167,6 +170,17 @@ DATASET_TYPES = [
 ]
 
 DATASET_KEYS = [
+    (
+        "optical_depth_cube",
+        "cartesian boundary",
+        [
+            ("files.Br, files.Bt, files.Bp", "paths", "required", "Three .npy field components in gauss, ordered (row, column, depth). NF2 uses (Bp, -Bt, Br)."),
+            ("files.x, files.y", "paths", "required", "Two .npy coordinate maps in Mm relative to the model origin, ordered (row, column)."),
+            ("files.log_tau", "path", "required", "One-dimensional .npy log optical-depth axis shared by all pixels. Apply an optical_depth transform to this dataset."),
+            ("log_tau_layers", "list[float]", "all planes", "For validation, select distinct sampled log optical depths and retain XY pixel positions for the optical_depth callback."),
+            ("reference_height", "path", "optional", "Geometrical heights in Mm as a .npy cube matching the field arrays. Use with log_tau_layers for validation comparisons."),
+        ],
+    ),
     (
         "random_source_surface_volume",
         "spherical sampler",

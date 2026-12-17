@@ -348,10 +348,11 @@ class LosBoundaryLoss(BaseLoss):
 
 class BoundaryLoss(BaseLoss):
 
-    def __init__(self, weights=None, **kwargs):
+    def __init__(self, weights=None, ambiguous=False, **kwargs):
         super().__init__(**kwargs)
         weights = weights if weights is not None else [1.0, 1.0, 1.0]
         weights = torch.tensor(weights, dtype=torch.float32)
+        self.ambiguous = ambiguous
         self.register_buffer('weights_buffer', weights)
 
     def forward(self, b, b_true, transform=None, b_err=None, weights=None, *args, **kwargs):
@@ -360,8 +361,13 @@ class BoundaryLoss(BaseLoss):
         # compute diff
         b_err = b_err if b_err is not None else torch.zeros_like(b_true)
         b_diff = torch.clip(torch.abs(transformed_b - b_true) - b_err, 0)
-        b_diff = torch.einsum('...i,i->...', b_diff.pow(2), self.weights_buffer)
-        return b_diff
+        component_loss = b_diff.square() * self.weights_buffer
+        if self.ambiguous:
+            # A single 180-degree rotation about z reverses both transverse components.
+            flipped_xy_diff = torch.clamp((transformed_b[..., :2] + b_true[..., :2]).abs() - b_err[..., :2], min=0)
+            flipped_xy_loss = (flipped_xy_diff.square() * self.weights_buffer[:2]).sum(-1)
+            return torch.minimum(component_loss[..., :2].sum(-1), flipped_xy_loss) + component_loss[..., 2]
+        return component_loss.sum(-1)
 
 
 class BoundaryBrLoss(BaseLoss):
@@ -378,6 +384,21 @@ class BoundaryBrLoss(BaseLoss):
 
         br_diff = torch.clip(torch.abs(br_pred - br_true) - br_err, 0)
         return br_diff.pow(2)
+
+
+class OpticalDepthOrderingLoss(BaseLoss):
+    """Squared positive height slope (Mm per dex) at each optical-depth sample."""
+
+    def __init__(self, Mm_per_ds, **kwargs):
+        super().__init__(**kwargs)
+        self.Mm_per_ds = Mm_per_ds
+
+    def forward(self, dz_dtau=None, **kwargs):
+        if dz_dtau is None:
+            raise ValueError("optical_depth_ordering requires an optical_depth transform on every selected dataset.")
+        # The transform differentiates normalized height with respect to log tau.
+        slope = dz_dtau[:, 0, 0] * self.Mm_per_ds
+        return slope.relu().square()
 
 
 class WeightedHeightLoss(BaseLoss):
@@ -410,6 +431,7 @@ loss_module_mapping = {'boundary': BoundaryLoss, 'boundary_br': BoundaryBrLoss,
                        'boundary_azi': AziBoundaryLoss,
                        'boundary_los_trv_azi': LosTrvAziBoundaryLoss, 'boundary_los': LosBoundaryLoss,
                        'divergence': DivergenceLoss, 'force_free': ForceFreeLoss, 'potential': PotentialLoss,
+                       'optical_depth_ordering': OpticalDepthOrderingLoss,
                        'weighted_height': WeightedHeightLoss, 'height': HeightLoss,
                        'NaNs': NaNLoss, 'radial': RadialLoss,
                        'source_surface_height': SourceSurfaceHeightLoss,

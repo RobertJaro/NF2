@@ -14,7 +14,7 @@ from nf2.loader.base import BaseDataModule, DEFAULT_NUM_WORKERS
 from nf2.loader.muram import MURaMDataset, MURaMCubeDataset
 from nf2.loader.cartesian_datasets import (
     AnalyticalBoundaryDataset, FITSDataset, FldIncAziFITSDataset, LosFITSDataset,
-    LosTrvAziFITSDataset, NumpyDataset, PotentialBoundaryDataset, PotentialTopBoundaryDataset,
+    LosTrvAziFITSDataset, NumpyDataset, OpticalDepthCubeDataset, PotentialBoundaryDataset, PotentialTopBoundaryDataset,
     SHARPDataset,
 )
 
@@ -205,6 +205,8 @@ class CartesianDataModule(BaseDataModule):
             return SHARPDataset(**kwargs)
         elif type == 'fld_inc_azi':
             return FldIncAziFITSDataset(**kwargs)
+        elif type == 'optical_depth_cube':
+            return OpticalDepthCubeDataset(**kwargs)
         elif type == 'numpy':
             return NumpyDataset(**kwargs)
         elif type == 'analytical':
@@ -219,7 +221,7 @@ class CartesianDataModule(BaseDataModule):
             return CubeDataset(**kwargs)
         else:
             raise ValueError(f'Unknown boundary type: {type}. Supported types: '
-                             f'fits, los_trv_azi, los, sharp, fld_inc_azi, numpy, muram_slice, muram_cube')
+                             f'fits, los_trv_azi, los, sharp, fld_inc_azi, numpy, optical_depth_cube, analytical, muram_slice, muram_cube')
 
     def _load_ds_config(self, config):
         """

@@ -96,6 +96,57 @@ transforms:
     datasets: [chromosphere]
 ```
 
+## Optical-depth layer ordering
+
+For maps at multiple optical depths, set `log_tau` on each boundary and use one
+shared `optical_depth` transform for those datasets. To favor greater height at
+smaller log τ, add the following loss to the magnetic boundary and physics losses:
+
+```yaml
+transforms:
+  - type: optical_depth
+    datasets: [visp_deep, visp_upper]
+    max_height: 2.0  # Mm
+losses:
+  - type: optical_depth_ordering
+    name: layer_order
+    datasets: [visp_deep, visp_upper]
+    weight: 1.0
+```
+
+At each sampled location, NF2 differentiates the mapped height with respect to
+log τ at fixed x and y. The loss is the batch mean of
+`max(0, ∂z/∂log τ)²`, with height in Mm and log τ in dex. The weight sets the
+strength of this soft constraint. Decreasing and flat slopes both contribute
+zero, so the absolute heights and layer spacing remain free. The penalty is
+evaluated locally at sampled depths; ordering between samples is not guaranteed.
+
+### Validate an optical-depth cube
+
+For a ViSP boundary, reuse its field files in a validation dataset and give
+both dataset IDs to the same height transform. The example assumes the training
+boundary has `id: visp` and YAML anchor `&visp`.
+
+```yaml
+data:
+  validation:
+    - <<: *visp
+      id: visp_validation
+      log_tau_layers: [-0.5, -2, -4, -6]
+      reference_height: /path/to/z_Mm_fullres.npy
+transforms:
+  - {type: optical_depth, max_height: 2.0, datasets: [visp, visp_validation]}
+callbacks:
+  - {type: optical_depth, dataset: visp_validation}
+```
+
+Choose depths present in the input cube. W&B shows the learned height in XY
+at each selected depth on a shared Mm scale. Providing a co-aligned height
+cube adds a supplied-height column for comparison. Each depth also has a
+figure comparing fitted and observed Bp, Bt and Br in gauss. NF2 evaluates the
+field at the learned height of each observed pixel. Pixels with missing
+reference heights still contribute to the field comparison.
+
 ## Batch Sizes
 
 The packaged observational Cartesian configs use 2048 samples shared across the observed boundaries and 4096 random volume samples per training batch. The generated potential boundary uses one quarter of `data.batch_size` by default (512 samples here). To reduce training memory, lower the observed-boundary or sampler batch size.
