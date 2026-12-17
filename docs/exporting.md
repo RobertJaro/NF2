@@ -12,7 +12,7 @@ Supported formats:
 
 - `vtk` for Cartesian and spherical checkpoints
 - `npz` for Cartesian checkpoints
-- `hdf5` for Cartesian checkpoints
+- `hdf5` for Cartesian checkpoints (requires `h5py`: `pip install "nf2[hdf5]"`)
 - `fits` for Cartesian checkpoints
 - `height` for learned multi-height surface mappings
 

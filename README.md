@@ -2,7 +2,7 @@
 
 [![Documentation Status](https://readthedocs.org/projects/nf2/badge/?version=latest)](https://nf2.readthedocs.io/en/latest/?badge=latest)
 [![PyPI version](https://img.shields.io/pypi/v/nf2.svg)](https://pypi.org/project/nf2/)
-[![Python versions](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
+[![Python versions](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/pypi/l/nf2.svg)](LICENSE)
 
 <img src="https://github.com/RobertJaro/NF2/blob/main/images/logo.jpg" width="150" height="150">
@@ -20,7 +20,7 @@ The framework is designed for solar-physics analyses with HMI/SHARP, full-disk, 
 
 ## Installation
 
-NF2 supports Python 3.11 and 3.12.
+NF2 supports Python 3.11 and newer.
 
 Install from PyPI:
 
@@ -170,7 +170,7 @@ NF2 results can be exported to VTK and visualized with ParaView:
 
 ## Publications
 
-Core NF2 method and tool-development papers:
+Core NF2 method development papers:
 
 - Jarolim, Thalmann, Veronig, and Podladchikova 2023, *Nature Astronomy*  
   "Probing the solar coronal magnetic field with physics-informed neural networks."  
@@ -181,11 +181,11 @@ Core NF2 method and tool-development papers:
 - Jarolim, Veronig, Purkhart, Zhang, and Rempel 2024, *The Astrophysical Journal Letters*  
   "Magnetic field evolution of the solar active region 13664."  
   DOI: [10.3847/2041-8213/ad8914](https://doi.org/10.3847/2041-8213/ad8914)
-- da Silva Santos, Dunnington, Jarolim, Danilovic, and Criscuoli 2025, *The Astrophysical Journal*  
-  "Magnetic Reconnection in a Compact Magnetic Dome: Chromospheric Emissions and High-velocity Plasma Flows."  
-  DOI: [10.3847/1538-4357/adcf23](https://doi.org/10.3847/1538-4357/adcf23)
+- Jarolim, da Silva Santos, Rempel, Korsós, Erdélyi, Veronig, Soós, and Kuridze 2026, *The Astrophysical Journal Letters*  
+  "Chromospheric magnetic field extrapolations reveal the flux-rope configuration of a solar filament."  
+  DOI: [10.3847/2041-8213/ae9873](https://doi.org/10.3847/2041-8213/ae9873)
 
-See [docs/publications.md](docs/publications.md) for selected applications.
+The full list of NF2 publications and applications is maintained in the [documentation](https://nf2.readthedocs.io/en/latest/publications.html).
 
 ## License
 

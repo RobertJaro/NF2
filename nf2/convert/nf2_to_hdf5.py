@@ -2,7 +2,10 @@ import argparse
 import os.path
 from threading import Thread
 
-import h5py
+try:
+    import h5py
+except ImportError as e:
+    raise ImportError("h5py is required for HDF5 export. Install it with: pip install 'nf2[hdf5]'") from e
 
 from nf2.evaluation.output import CartesianOutput
 

@@ -202,7 +202,7 @@ class SphericalSliceDataset(TensorsDataset):
 
         ax = axs[2, 0]
         im = ax.imshow(spherical_coords[..., 2].transpose(), origin='lower')
-        ax.set_title('$\phi$')
+        ax.set_title(r'$\phi$')
         divider = make_axes_locatable(ax)
         cax = divider.append_axes("right", size="5%", pad=0.05)
         fig.colorbar(im, cax=cax)

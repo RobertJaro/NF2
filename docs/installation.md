@@ -8,6 +8,14 @@ Install NF2 from PyPI:
 pip install nf2
 ```
 
+To export results as HDF5 (`nf2-export --format hdf5`), install the optional `hdf5` extra, which adds `h5py`:
+
+```bash
+pip install "nf2[hdf5]"
+```
+
+The conda package and `environment.yml` already include `h5py`.
+
 Install the current development version from GitHub:
 
 ```bash
@@ -16,7 +24,7 @@ pip install git+https://github.com/RobertJaro/NF2
 
 ## PyTorch And CUDA
 
-NF2 depends on compatible `torch` and `torchvision` releases. Pip installs both from NF2 metadata. For custom GPU-enabled PyTorch installs, use the official PyTorch selector at [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/). Select your operating system, package manager, Python version, and CUDA version, then run the generated command before installing or running NF2.
+NF2 depends on `torch`, which pip installs from NF2 metadata. For custom GPU-enabled PyTorch installs, use the official PyTorch selector at [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/). Select your operating system, package manager, Python version, and CUDA version, then run the generated command before installing or running NF2.
 
 If Colab raises `RuntimeError: operator torchvision::nms does not exist`, reinstall torch and torchvision together from the same PyTorch wheel index, restart the runtime, then install NF2:
 
@@ -76,7 +84,7 @@ Install the documentation, test, lint, and packaging tools used by this reposito
 python -m pip install -r requirements.txt
 ```
 
-NF2 targets Python 3.11/3.12 with current PyTorch, Lightning, and W&B releases.
+NF2 targets Python 3.11 and newer with current PyTorch, Lightning, and W&B releases.
 
 Verify the installation:
 

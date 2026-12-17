@@ -10,6 +10,12 @@ Install from PyPI:
 pip install nf2
 ```
 
+For HDF5 export (`nf2-export --format hdf5`), install the optional `hdf5` extra:
+
+```bash
+pip install "nf2[hdf5]"
+```
+
 ## PyTorch And CUDA
 
 For GPU-enabled PyTorch installs, use the official PyTorch selector at [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/). Select your CUDA version and run the generated command before installing or running NF2.
@@ -54,8 +60,8 @@ python -m build
 
 The build creates:
 
-- `dist/nf2-0.4.3.tar.gz`
-- `dist/nf2-0.4.3-py3-none-any.whl`
+- `dist/nf2-0.4.4.tar.gz`
+- `dist/nf2-0.4.4-py3-none-any.whl`
 
 ## Conda Environment
 
